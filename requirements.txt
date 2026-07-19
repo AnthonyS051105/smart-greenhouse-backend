@@ -6,3 +6,7 @@ cloudinary
 pydantic
 python-dotenv
 python-multipart
+torch
+torchvision
+Pillow
+requests
