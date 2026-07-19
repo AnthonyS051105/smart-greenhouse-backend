@@ -47,6 +47,8 @@ def start_mqtt_client() -> mqtt.Client:
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     if MQTT_USERNAME:
         client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+    if MQTT_BROKER_PORT == 8883:
+        client.tls_set()
     client.on_connect = _on_connect
     client.on_message = _on_message
 

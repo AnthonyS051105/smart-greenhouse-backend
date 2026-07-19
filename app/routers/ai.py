@@ -1,16 +1,26 @@
+from datetime import datetime
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import requests
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from app.services.actuator_model import predict_actuators
 from app.services.firestore_client import get_db
 from app.services.vision_model import predict_ripeness
 
 router = APIRouter(tags=["ai"])
 
-# NOTE: actuator model (actuator_*.joblib) is not yet available in
-# app/models/ — see TASK.md Fase 1. The irrigation recommendation and
-# auto-fill-health-score routes remain stubbed until it's ready.
+SERVER_TIMEZONE = ZoneInfo("Asia/Jakarta")
+
+# Trained actuator model's feature_cols use the sensor CSV's original
+# (typo'd) column name "tempreature" — map from our Firestore field
+# "temperature" to that name when building the model input.
+SENSOR_FIELD_TO_MODEL_FEATURE = {
+    "tempreature": "temperature",
+    "humidity": "humidity",
+    "water_level": "water_level",
+}
 
 
 @router.post("/vision/analyze")
@@ -51,9 +61,81 @@ async def analyze_vision(
 
 @router.get("/plots/{plot_id}/irrigation/recommendation")
 def get_irrigation_recommendation(plot_id: str):
-    raise HTTPException(status_code=501, detail="Irrigation recommendation model not yet available")
+    db = get_db()
+
+    readings = (
+        db.collection("sensor_readings")
+        .where("plot_id", "==", plot_id)
+        .order_by("timestamp", direction="DESCENDING")
+        .limit(1)
+        .get()
+    )
+    if not readings:
+        raise HTTPException(status_code=404, detail="No sensor reading found for this plot")
+
+    reading = readings[0].to_dict()
+
+    missing = [
+        field
+        for field in ("temperature", "humidity", "water_level")
+        if reading.get(field) is None
+    ]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Latest sensor reading is missing required field(s): {', '.join(missing)}",
+        )
+
+    now = datetime.now(SERVER_TIMEZONE)
+    model_features = {
+        "tempreature": reading["temperature"],
+        "humidity": reading["humidity"],
+        "water_level": reading["water_level"],
+        "hour": now.hour,
+        "minute": now.minute,
+    }
+
+    recommendation = predict_actuators(model_features)
+
+    return {
+        "plot_id": plot_id,
+        "based_on_reading_id": readings[0].id,
+        "recommendation": recommendation,
+        "generated_at": now.isoformat(),
+    }
+
+
+RIPENESS_HEALTH_SCORE = {
+    "Ripe": 100,
+    "Unripe": 70,
+    "Overipe": 40,
+}
 
 
 @router.post("/listings/auto-fill-health-score")
-def auto_fill_health_score():
-    raise HTTPException(status_code=501, detail="Vision model not yet available")
+def auto_fill_health_score(plot_id: str = Form(...)):
+    db = get_db()
+
+    images = (
+        db.collection("crop_images")
+        .where("plot_id", "==", plot_id)
+        .where("ripeness_class", "!=", None)
+        .order_by("ripeness_class")
+        .order_by("timestamp", direction="DESCENDING")
+        .limit(1)
+        .get()
+    )
+    if not images:
+        raise HTTPException(
+            status_code=404, detail="No analyzed crop image found for this plot"
+        )
+
+    image_doc = images[0]
+    data = image_doc.to_dict()
+    ripeness_class = data["ripeness_class"]
+    confidence = data.get("confidence_score", 1.0)
+
+    base_score = RIPENESS_HEALTH_SCORE.get(ripeness_class, 50)
+    health_score = round(base_score * confidence)
+
+    return {"health_score": health_score, "source_image_id": image_doc.id}

@@ -1,4 +1,5 @@
 import uuid
+from urllib.parse import urlparse
 
 import cloudinary
 import cloudinary.uploader
@@ -12,9 +13,15 @@ def _ensure_configured():
     global _configured
     if _configured:
         return
-    # cloudinary reads CLOUDINARY_URL from env automatically, but we
-    # call config() explicitly so a missing/blank URL fails loudly.
-    cloudinary.config(cloudinary_url=CLOUDINARY_URL)
+    # cloudinary.config(cloudinary_url=...) does NOT parse the URL the
+    # way the SDK does when reading it from the CLOUDINARY_URL env var,
+    # so we parse it ourselves and pass the parts explicitly.
+    parsed = urlparse(CLOUDINARY_URL)
+    cloudinary.config(
+        cloud_name=parsed.hostname,
+        api_key=parsed.username,
+        api_secret=parsed.password,
+    )
     _configured = True
 
 
