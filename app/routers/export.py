@@ -12,14 +12,11 @@ router = APIRouter(tags=["export"])
 
 CSV_COLUMNS = [
     "timestamp",
+    "device_id",
     "temperature",
     "humidity",
-    "pressure",
-    "gas_level",
-    "water_level",
-    "N",
-    "P",
-    "K",
+    "soil_moisture",
+    "light_intensity",
 ]
 
 

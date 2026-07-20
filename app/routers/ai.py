@@ -15,7 +15,11 @@ SERVER_TIMEZONE = ZoneInfo("Asia/Jakarta")
 
 # Trained actuator model's feature_cols use the sensor CSV's original
 # (typo'd) column name "tempreature" — map from our Firestore field
-# "temperature" to that name when building the model input.
+# "temperature" to that name when building the model input. "water_level"
+# is populated from the IoT hardware's actual "soil_moisture" field (same
+# physical quantity, see app/services/sensor_service.py) since the trained
+# model's feature name predates the IoT sensor swap documented in
+# shared/Architecture.md ADR-07.
 SENSOR_FIELD_TO_MODEL_FEATURE = {
     "tempreature": "temperature",
     "humidity": "humidity",
