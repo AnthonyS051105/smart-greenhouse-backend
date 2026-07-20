@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 FIREBASE_CREDENTIALS = os.getenv("FIREBASE_CREDENTIALS", "")
+FIREBASE_CREDENTIALS_JSON = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
 MQTT_BROKER_URL = os.getenv("MQTT_BROKER_URL", "")
 MQTT_BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
 MQTT_USERNAME = os.getenv("MQTT_USERNAME", "")

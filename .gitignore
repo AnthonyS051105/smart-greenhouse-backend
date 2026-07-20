@@ -5,3 +5,4 @@ __pycache__/
 venv/
 *firebase-adminsdk*.json
 firebase-service-account.json
+firebase-credentials-oneline.txt

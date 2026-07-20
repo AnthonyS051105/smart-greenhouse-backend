@@ -1,9 +1,11 @@
+import json
+
 import firebase_admin
 from fastapi import Header, HTTPException
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials, firestore
 
-from app.config import FIREBASE_CREDENTIALS
+from app.config import FIREBASE_CREDENTIALS, FIREBASE_CREDENTIALS_JSON
 
 _app = None
 _db = None
@@ -13,7 +15,10 @@ def init_firebase():
     global _app, _db
     if _app is not None:
         return
-    cred = credentials.Certificate(FIREBASE_CREDENTIALS)
+    if FIREBASE_CREDENTIALS_JSON:
+        cred = credentials.Certificate(json.loads(FIREBASE_CREDENTIALS_JSON))
+    else:
+        cred = credentials.Certificate(FIREBASE_CREDENTIALS)
     _app = firebase_admin.initialize_app(cred)
     _db = firestore.client()
 
