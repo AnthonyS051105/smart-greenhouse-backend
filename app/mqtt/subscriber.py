@@ -52,8 +52,15 @@ def start_mqtt_client() -> mqtt.Client:
     client.on_connect = _on_connect
     client.on_message = _on_message
 
-    client.connect(MQTT_BROKER_URL, MQTT_BROKER_PORT)
-    client.loop_start()
+    try:
+        # connect_async + loop_start: koneksi & reconnect ditangani di
+        # background thread oleh paho-mqtt sendiri, tidak memblokir startup
+        # FastAPI. connect() sinkron sebelumnya bisa membuat lifespan() gagal
+        # (dan seluruh app crash) kalau broker MQTT lambat/tidak responsif.
+        client.connect_async(MQTT_BROKER_URL, MQTT_BROKER_PORT)
+        client.loop_start()
+    except Exception:
+        logger.exception("Gagal memulai koneksi MQTT awal, akan tetap dicoba di background")
 
     _client = client
     return client
